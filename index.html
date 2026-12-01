@@ -2718,6 +2718,16 @@ function setsEditor(s,it,k){
   var box=mk("div","gedit"), pad=mk("div","dpad");
   var have=setsOf(ticksOn(k,s.id)[it.id]), last=lastSets(s.id,it.id,k);
   var sets=have.length? have.map(function(x){ return {w:x.w,r:x.r}; }) : setsFromDose(it.dose);
+  /* the plan ("3 × 8") is the move's own, on every day; changing it reshapes the rows
+     below only while nothing is logged yet */
+  var fp=field("Plan",it.dose||"","e.g. 3 × 8, or 3 × 10/side");
+  fp.input.addEventListener("change",function(){
+    var v=fp.input.value.trim(); if(v===(it.dose||"")) return;
+    if(v) it.dose=v; else delete it.dose;
+    listStamp("train");
+    if(!have.length){ sets=setsFromDose(it.dose); draw(); }
+  });
+  pad.appendChild(fp);
   if(last) pad.appendChild(mk("p","hint","Last time ("+fmtDay(last.date)+"): "+setsText(last.sets)));
   var list=mk("div","field");
   list.appendChild(mk("label",null,"Weight \u00d7 reps"));

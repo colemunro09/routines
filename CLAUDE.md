@@ -128,7 +128,8 @@ fixes them. `testNum()` reads "12:30"/"1:15:00" as seconds and Pass/Fail as 1/0.
 ticks file under the civil day (`trainKey()`), and the week strip only reaches back to
 Monday and never past today. A tick is `1`, or `{sets:[{w,r}]}` once the weight and reps
 behind it are logged (the Sets button on a move; `setsFromDose` prefills "3 × 8" as three
-rows of 8, and last time's numbers are the placeholders). Every reader only asks whether
+rows of 8, and last time's numbers are the placeholders). The same editor's Plan field edits
+the move's `dose` itself, for every day, and reshapes the rows while nothing is logged. Every reader only asks whether
 the tick is truthy, so the two shapes mix freely in one day. Runs are their own log,
 `train.runs`, one entry per run with distance, time, speed and incline kept as typed
 (treadmills show whatever units they like); any day can carry one, with or without a
