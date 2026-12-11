@@ -77,7 +77,8 @@ does not edit the standing questions.
   quote: "…",        // your line; joins the daily rotation at the top of the list
   midQuote: "…",     // your line; joins the daily rotation between the first and second section
   scratch: "…",      // standing dump pad — not tied to a day, not cleared at midnight;
-                     // a paste of 2+ lines lands as "• " bullets, one per line (bulletLines)
+                     // every line is a "• " bullet: typed lines gain one (bulletize),
+                     // a paste of 2+ lines lands one per line (bulletLines), Tell it notes too
   sections: [ { id, icon: "sun"|"moon", title, items: [ { id, label } ] } ],
   log: {
     "2026-08-23": {
@@ -317,7 +318,10 @@ this file.
   wipe the owner's lists) and a plan entry can `clear` a meal. `notes` append to
   `scratch` with the day's date. What changed shows as chips on the reply (`did`). A plain
   question gets no block, and a block that doesn't parse leaves the reply as it came. The
-  server needs nothing new for this; dictation is the keyboard mic.
+  server needs nothing new for this. Dictation is the mic button in the box (`micToggle`),
+  the browser's own speech recognition: words fill the box as heard and send when the
+  person stops or taps it again. Where the browser has none, the button isn't drawn and
+  the keyboard mic still works.
 - There is no Notion sync any more. **The owner asked for everything Notion to go**
   (November 2026): the grocery list lives only in the document, the console has no Notion
   tools, and its `/api/groceries` route is gone. Older documents may still carry `t`, `s`
