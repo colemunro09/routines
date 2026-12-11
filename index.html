@@ -696,6 +696,9 @@ details[open] summary .chev{transform:rotate(180deg)}
 }
 .ask-form .btn{min-height:48px}
 .ask-form .btn:disabled{opacity:.5;cursor:default}
+.ask-form .mic{width:48px;padding:0;flex:none;color:var(--ink-2)}
+.ask-form .mic svg{width:20px;height:20px}
+.ask-form .mic.on{color:var(--accent-ink);background:var(--accent);border-color:var(--accent);animation:pulse 1.2s ease-in-out infinite}
 
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
@@ -2069,6 +2072,23 @@ function bulletLines(text){
   if(lines.length<2) return null;
   return lines.map(function(x){ return "\u2022 "+x; }).join("\n");
 }
+/* Every line with something on it is a bullet, as the person types or dictates:
+   a line that gets its first character gains the "• " in front, and the caret
+   moves with it. Deleting is left alone, so backspacing a bullet away works. */
+function bulletize(el){
+  var v=el.value, at=el.selectionStart, pos=0, shift=0, out=v.split("\n").map(function(x){
+    var start=pos; pos+=x.length+1;
+    if(!x.trim()) return x;
+    /* a typed "- " or "* " becomes the pad's own bullet */
+    var y=x.replace(/^\s*(?:\u2022\s*)?(?:[-*+]\s+)?/,"");
+    if(x==="\u2022 "+y||(/^\u2022\s*[-*+]$/.test(x))) return x;
+    var d=2-(x.length-y.length);
+    if(at>=start+(x.length-y.length)) shift+=d;
+    return "\u2022 "+y;
+  }).join("\n");
+  if(out===v) return;
+  el.value=out; el.selectionStart=el.selectionEnd=Math.max(0,at+shift);
+}
 function renderDayNote(){
   var host=$("dayNote");
   if(editing){ host.hidden=true; return; }
@@ -2090,7 +2110,11 @@ function renderDayNote(){
   var cb=document.createElement("button");
   cb.className="copy"; cb.type="button"; cb.textContent="Copy";
   cb.addEventListener("click",function(){ copy(i,cb,"Copy"); });
-  i.addEventListener("input",function(){ setScratch(i.value); fitNote(i); });
+  i.addEventListener("input",function(e){
+    if(!e.isComposing&&!/^delete/.test(e.inputType||"")) bulletize(i);
+    setScratch(i.value); fitNote(i);
+  });
+  i.addEventListener("compositionend",function(){ bulletize(i); setScratch(i.value); });
   i.addEventListener("paste",function(e){
     var t=e.clipboardData&&e.clipboardData.getData("text/plain");
     var b=bulletLines(t||"");
@@ -3409,7 +3433,7 @@ function applyAsk(data,whole){
   notes=notes.map(function(x){ return String(x||"").trim(); }).filter(Boolean);
   if(notes.length){
     var stamp=fmtDay(day,false), cur=state.scratch||"";
-    notes.forEach(function(t){ cur=(cur?cur.replace(/\s+$/,"")+"\n":"")+stamp+" \u00b7 "+t; });
+    notes.forEach(function(t){ cur=(cur?cur.replace(/\s+$/,"")+"\n":"")+"\u2022 "+stamp+" \u00b7 "+t; });
     state.scratch=cur;
     did.push(notes.length===1?"Noted":notes.length+" notes added");
   }
@@ -3722,7 +3746,19 @@ function tellBox(host,hint,placeholder){
   var send=document.createElement("button"); send.type="submit"; send.className="btn primary";
   send.textContent="Send"; send.disabled=askBusy;
   form.addEventListener("submit",function(e){ e.preventDefault(); tellSend(ta.value); });
-  form.appendChild(ta); form.appendChild(send); host.appendChild(form);
+  form.appendChild(ta);
+  if(Speech){
+    var mic=document.createElement("button"); mic.type="button";
+    mic.className="btn mic"+(micOn?" on":"");
+    mic.setAttribute("aria-label",micOn?"Stop and send":"Speak");
+    mic.setAttribute("aria-pressed",micOn?"true":"false");
+    mic.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    mic.disabled=askBusy;
+    mic.addEventListener("click",function(){ micToggle(); });
+    form.appendChild(mic);
+  }
+  form.appendChild(send); host.appendChild(form);
+  micTa=ta;
   if(askBusy) host.appendChild(askTurn("Thinking\u2026 this can take up to a minute.",null,"wait"));
   else if(askLast){
     var card=askTurn(askLast.text,askLast.trace,askLast.kind,askLast.did);
@@ -3730,6 +3766,40 @@ function tellBox(host,hint,placeholder){
     x.addEventListener("click",function(){ askLast=null; render(); });
     card.appendChild(x); host.appendChild(card);
   }
+}
+
+/* The mic: the browser's own speech recognition (Safari and Chrome), no
+   server and no key. Words show in the box as they're heard; when the person
+   stops talking, or taps the mic again, whatever was heard is sent. Where the
+   browser has none, the button isn't drawn and the keyboard mic still works. */
+var Speech=window.SpeechRecognition||window.webkitSpeechRecognition||null;
+var micOn=false, micRec=null, micTa=null, micBase="", micHeard="";
+function micToggle(){
+  if(micOn){ if(micRec) micRec.stop(); return; }
+  if(askBusy) return;
+  var r; try{ r=new Speech(); }catch(e){ Speech=null; render(); return; }
+  micRec=r; micOn=true; micHeard="";
+  micBase=askDraft.replace(/\s+$/,""); if(micBase) micBase+=" ";
+  r.lang=navigator.language||"en-US";
+  r.interimResults=true; r.continuous=false; r.maxAlternatives=1;
+  r.onresult=function(e){
+    var t="";
+    for(var j=0;j<e.results.length;j++) t+=e.results[j][0].transcript;
+    micHeard=t.trim(); askDraft=micBase+micHeard;
+    if(micTa) micTa.value=askDraft;
+  };
+  r.onerror=function(e){
+    if(e.error==="not-allowed"||e.error==="service-not-allowed")
+      askLast={text:"The microphone is blocked for this app. Allow it in Settings \u2192 Safari \u2192 Microphone (or the browser's site settings), or use the keyboard mic.",kind:"err"};
+    else if(e.error!=="no-speech"&&e.error!=="aborted")
+      askLast={text:"Dictation stopped ("+e.error+"). Try again, or use the keyboard mic.",kind:"err"};
+  };
+  r.onend=function(){
+    var said=micHeard; micOn=false; micRec=null; micHeard="";
+    if(said) tellSend(askDraft); else render();
+  };
+  try{ r.start(); }catch(e){ micOn=false; micRec=null; }
+  render();
 }
 
 function tellSend(text){
